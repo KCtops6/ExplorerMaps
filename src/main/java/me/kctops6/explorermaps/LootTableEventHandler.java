@@ -1,3 +1,4 @@
+
 package me.kctops6.explorermaps;
 
 import com.google.gson.JsonDeserializationContext;
@@ -22,27 +23,34 @@ import net.minecraftforge.fml.common.Mod;
 
 import java.util.List;
 
-@Mod.EventBusSubscriber(modid = ExplorerMaps.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@Mod.EventBusSubscriber(
+        modid = ExplorerMaps.MODID,
+        bus = Mod.EventBusSubscriber.Bus.FORGE
+)
 public class LootTableEventHandler {
 
     @SubscribeEvent
     public static void onLootTableLoad(LootTableLoadEvent event) {
+
         ResourceLocation tableId = event.getName();
 
-        if (!tableId.getPath().contains("chests/")) {
+        if (!tableId.getPath().startsWith("chests/")) {
             return;
         }
 
         LootPool pool = LootPool.lootPool()
                 .name("explorermaps_dynamic_" + tableId.getPath().replace('/', '_'))
-                .add(LootItem.lootTableItem(Items.AIR)
-                        .apply(() -> new DynamicExplorerMapFunction(tableId)))
+                .add(
+                        LootItem.lootTableItem(Items.AIR)
+                                .apply(() -> new DynamicExplorerMapFunction(tableId))
+                )
                 .build();
 
         event.getTable().addPool(pool);
     }
 
     public static class DynamicExplorerMapFunction implements LootItemFunction {
+
         private final ResourceLocation tableId;
 
         public DynamicExplorerMapFunction(ResourceLocation tableId) {
@@ -55,10 +63,17 @@ public class LootTableEventHandler {
         }
 
         @Override
-        public ItemStack apply(ItemStack stack, LootContext context) {
+        public ItemStack apply(
+                ItemStack stack,
+                LootContext context
+        ) {
+
             ServerLevel level = context.getLevel();
+
             LootChestMapManager manager = LootChestMapManager.get(level);
-            List<LootChestMapManager.LootMapRule> rules = manager.getRulesForTable(tableId);
+
+            List<LootChestMapManager.LootMapRule> rules =
+                    manager.getRulesForTable(tableId);
 
             if (rules.isEmpty()) {
                 return ItemStack.EMPTY;
@@ -67,30 +82,61 @@ public class LootTableEventHandler {
             Vec3 originVec = context.hasParam(LootContextParams.ORIGIN)
                     ? context.getParamOrNull(LootContextParams.ORIGIN)
                     : null;
+
             BlockPos origin = originVec != null
                     ? BlockPos.containing(originVec)
                     : level.getSharedSpawnPos();
 
             for (LootChestMapManager.LootMapRule rule : rules) {
-                if (context.getRandom().nextFloat() <= rule.chance()) {
-                    ItemStack generated = LootChestMapManager.createMapFromRule(level, origin, rule);
+
+                // A chance of 0 must never succeed.
+                // A chance of 1 must always succeed.
+
+                if (context.getRandom().nextFloat() < rule.chance()) {
+
+                    ItemStack generated =
+                            LootChestMapManager.createMapFromRule(
+                                    level,
+                                    origin,
+                                    rule
+                            );
+
                     if (generated != null) {
                         return generated;
                     }
                 }
             }
+
             return ItemStack.EMPTY;
         }
 
-        public static class FunctionSerializer implements Serializer<DynamicExplorerMapFunction> {
+        public static class FunctionSerializer
+                implements Serializer<DynamicExplorerMapFunction> {
+
             @Override
-            public void serialize(JsonObject json, DynamicExplorerMapFunction fn, JsonSerializationContext ctx) {
-                json.addProperty("table", fn.tableId.toString());
+            public void serialize(
+                    JsonObject json,
+                    DynamicExplorerMapFunction fn,
+                    JsonSerializationContext ctx
+            ) {
+
+                json.addProperty(
+                        "table",
+                        fn.tableId.toString()
+                );
             }
 
             @Override
-            public DynamicExplorerMapFunction deserialize(JsonObject json, JsonDeserializationContext ctx) {
-                return new DynamicExplorerMapFunction(new ResourceLocation(json.get("table").getAsString()));
+            public DynamicExplorerMapFunction deserialize(
+                    JsonObject json,
+                    JsonDeserializationContext ctx
+            ) {
+
+                return new DynamicExplorerMapFunction(
+                        new ResourceLocation(
+                                json.get("table").getAsString()
+                        )
+                );
             }
         }
     }

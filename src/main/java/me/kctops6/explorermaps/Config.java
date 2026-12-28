@@ -1,9 +1,11 @@
+
 package me.kctops6.explorermaps;
 
 import net.minecraftforge.common.ForgeConfigSpec;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.config.ModConfigEvent;
+import net.minecraftforge.fml.config.ModConfig;
 
 @Mod.EventBusSubscriber(modid = ExplorerMaps.MODID, bus = Mod.EventBusSubscriber.Bus.MOD)
 public class Config {
@@ -30,8 +32,26 @@ public class Config {
 
     @SubscribeEvent
     static void onLoad(final ModConfigEvent event) {
+
+        if (!event.getConfig().getModId().equals(ExplorerMaps.MODID)
+                || event.getConfig().getType() != ModConfig.Type.COMMON) {
+            return;
+        }
+
         defaultScale = DEFAULT_SCALE.get();
-        defaultDecoration = DEFAULT_DECORATION.get();
         structureSearchRadius = STRUCTURE_SEARCH_RADIUS.get();
+
+        String configuredDecoration = DEFAULT_DECORATION.get();
+
+        if (ExplorerMapManager.isValidDecorationType(configuredDecoration)) {
+            defaultDecoration = configuredDecoration.trim().toUpperCase(java.util.Locale.ROOT);
+        } else {
+            defaultDecoration = "RED_X";
+
+            ExplorerMaps.LOGGER.warn(
+                    "Invalid defaultDecoration '{}' in ExplorerMaps configuration. Falling back to RED_X.",
+                    configuredDecoration
+            );
+        }
     }
 }
